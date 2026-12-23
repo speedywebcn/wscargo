@@ -28,11 +28,6 @@ function fileHash(file) {
 
 let ASSET_VER =
   fileHash(path.join(ROOT, "src/css/site.css")) + fileHash(path.join(ROOT, "src/js/site.js"));
-const HERO_VER = ["hero-ocean.webp", "hero-port.webp", "hero-guangzhou.webp"]
-  .map((name) => fileHash(path.join(ROOT, "src/assets/hero", name)))
-  .join("")
-  .slice(0, 16);
-
 function esc(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -99,12 +94,76 @@ function newsImage(item, index = 1) {
   return `/assets/news/${item.folder}/${n}.webp`;
 }
 
+function newsParagraphs(item, lang) {
+  const body = lang === "zh" ? item.bodyZh : item.bodyEn;
+  return (Array.isArray(body) ? body : String(body).split(/\n\n+/)).map((para) => String(para).trim()).filter(Boolean);
+}
+
+function newsCover(item) {
+  const covers = {
+    "indonesia-southeast-asia-lines": "/assets/hero/hero-jakarta.webp",
+    "belt-and-road": "/assets/media/ship.webp",
+    "free-trade-zone": "/assets/media/containers.webp",
+    "epidemic-materials": "/assets/media/cargo-plane.webp",
+    sourcing: "/assets/media/warehouse.webp",
+    "cross-border-ecommerce": "/assets/media/containers.webp",
+  };
+  return versionedAsset(covers[item.slug] || newsImage(item));
+}
+
+function locationCover(loc) {
+  const covers = {
+    guangzhou: "/assets/hero/hero-guangzhou.webp",
+    hongkong: "/assets/media/hk-night.webp",
+    indonesia: "/assets/hero/hero-jakarta.webp",
+  };
+  return versionedAsset(covers[loc.folder] || `/assets/locations/${loc.folder}/01.webp`);
+}
+
+function versionedAsset(src) {
+  const [pathname] = String(src).split("?");
+  const local = path.join(ROOT, "src", pathname.replace(/^\//, ""));
+  const ver = fs.existsSync(local) ? fileHash(local) : "1";
+  return `${pathname}?v=${ver}`;
+}
+
 function crumbs(lang, items) {
   const parts = [`<a href="/${lang}/">${t(lang, "home")}</a>`];
   for (const item of items) {
     parts.push(item.href ? `<a href="${item.href}">${esc(item.label)}</a>` : esc(item.label));
   }
-  return `<nav class="breadcrumb">${parts.join(" / ")}</nav>`;
+  return `<nav class="breadcrumb" aria-label="breadcrumb">${parts.join("<span>/</span>")}</nav>`;
+}
+
+function pageHeroImage(pathname) {
+  if (pathname.includes("/about/services")) return "/assets/hero/hero-ocean.jpg";
+  if (pathname.includes("/about/network")) return "/assets/hero/hero-port.jpg";
+  if (pathname.includes("/about/history")) return "/assets/hero/hero-guangzhou.jpg";
+  if (pathname.includes("/about/locations") || /\/about\/?$/.test(pathname)) return "/assets/hero/hero-guangzhou.jpg";
+  if (pathname.includes("/group/indonesia")) return "/assets/hero/hero-jakarta.jpg";
+  if (pathname.includes("/group/others")) return "/assets/media/hk-night.jpg";
+  if (pathname.includes("/group/")) return "/assets/hero/hero-guangzhou.jpg";
+  if (pathname.includes("/news/indonesia-southeast-asia-lines")) return "/assets/hero/hero-jakarta.jpg";
+  if (pathname.includes("/news/belt-and-road")) return "/assets/hero/hero-port.jpg";
+  if (pathname.includes("/news/free-trade-zone")) return "/assets/media/containers.jpg";
+  if (pathname.includes("/news/epidemic-materials")) return "/assets/media/cargo-plane.jpg";
+  if (pathname.includes("/news/sourcing")) return "/assets/media/warehouse.jpg";
+  if (pathname.includes("/news/cross-border-ecommerce")) return "/assets/media/containers.jpg";
+  if (pathname.includes("/news")) return "/assets/hero/hero-port.jpg";
+  if (pathname.includes("/contact")) return "/assets/hero/hero-ocean.jpg";
+  if (pathname.includes("/404")) return "/assets/hero/hero-port.jpg";
+  return "/assets/hero/hero-port.jpg";
+}
+
+function pageKicker(lang, pathname) {
+  if (pathname.includes("/about")) return lang === "zh" ? "关于伟盛" : "About Weisheng";
+  if (pathname.includes("/group")) return lang === "zh" ? "集团介绍" : "Group Introduction";
+  if (pathname.includes("/news")) return t(lang, "news");
+  if (pathname.includes("/contact")) return t(lang, "contact");
+  if (pathname.includes("/search")) return t(lang, "searchTitle");
+  if (pathname.includes("/sitemap")) return t(lang, "sitemap");
+  if (pathname.includes("/links")) return t(lang, "links");
+  return lang === "zh" ? "伟盛国际物流" : "Weisheng International Logistics";
 }
 
 function jsonLd(data) {
@@ -132,18 +191,9 @@ function orgGraph(lang) {
           {
             "@type": "PostalAddress",
             name: lang === "zh" ? "注册地址" : "Registered address",
-            streetAddress: company.registeredAddressZh,
-            addressLocality: "广州市",
-            addressRegion: "广东省",
-            addressCountry: "CN",
-          },
-          {
-            "@type": "PostalAddress",
-            name: lang === "zh" ? "办公地址" : "Office address",
-            streetAddress: company.officeAddressZh,
-            addressLocality: "广州市",
-            addressRegion: "广东省",
-            postalCode: company.postcode,
+            streetAddress: lang === "zh" ? company.registeredAddressZh : company.registeredAddressEn,
+            addressLocality: lang === "zh" ? "广州市" : "Guangzhou",
+            addressRegion: lang === "zh" ? "广东省" : "Guangdong",
             addressCountry: "CN",
           },
         ],
@@ -216,7 +266,7 @@ function layout({ lang, title, description, pathname, body, schema, mdPath }) {
 </head>
 <body>
   <a class="skip" href="#main">${t(lang, "skip")}</a>
-  <div class="topbar"><div class="wrap"><span>${esc(company.email)}</span><span>${esc(company.phone)}</span></div></div>
+  <div class="topbar"><div class="wrap"><a href="mailto:${esc(company.email)}">${esc(company.email)}</a><a href="tel:${esc(company.phone)}">${esc(company.phone)}</a></div></div>
   <header class="header">
     <div class="wrap header-row">
       <a class="logo" href="/${lang}/"><img src="/assets/img/logo.svg" alt="${esc(lang === "zh" ? company.groupZh : company.groupEn)}"></a>
@@ -226,6 +276,7 @@ function layout({ lang, title, description, pathname, body, schema, mdPath }) {
         <input type="search" name="q" placeholder="${t(lang, "searchPlaceholder")}" aria-label="${t(lang, "search")}">
         <button type="submit">${t(lang, "search")}</button>
       </form>
+      <a class="btn header-cta" href="/${lang}/contact/">${t(lang, "quote")}</a>
       <div class="lang">
         <a href="${switchPath(pathname, lang) === pathname ? `/${otherLang(lang)}/` : pathname.replace(`/${lang}`, `/${otherLang(lang)}`)}">${lang === "zh" ? t(lang, "langEn") : t(lang, "langZh")}</a>
       </div>
@@ -238,7 +289,6 @@ function layout({ lang, title, description, pathname, body, schema, mdPath }) {
         <strong>${esc(lang === "zh" ? company.legalNameZh : company.legalNameEn)}</strong>
         <p>${t(lang, "credit")}：${company.taxId}</p>
         <p>${t(lang, "registered")}：${esc(lang === "zh" ? company.registeredAddressZh : company.registeredAddressEn)}</p>
-        <p>${t(lang, "office")}：${esc(lang === "zh" ? company.officeAddressZh : company.officeAddressEn)} ${company.postcode}</p>
       </div>
       <div>
         ${contacts.map((c) => `<p>${esc(c.name)} · <a href="tel:${c.phone}">${c.phone}</a><br><a href="mailto:${c.email}">${c.email}</a></p>`).join("")}
@@ -261,7 +311,8 @@ function layout({ lang, title, description, pathname, body, schema, mdPath }) {
 }
 
 function pageShell(lang, title, pathname, inner, trail) {
-  return `${`<section class="page-hero"><div class="wrap">${crumbs(lang, trail)}<h1>${esc(title)}</h1></div></section>`}${inner}`;
+  const image = versionedAsset(pageHeroImage(pathname));
+  return `<section class="page-hero"><img class="page-hero-bg" src="${esc(image)}" alt=""><div class="wrap">${crumbs(lang, trail)}<p class="eyebrow">${esc(pageKicker(lang, pathname))}</p><h1>${esc(title)}</h1></div></section>${inner}`;
 }
 
 function sideNav(lang, section, current) {
@@ -275,12 +326,21 @@ function sideNav(lang, section, current) {
 }
 
 function contactBlock(lang) {
-  return `<div class="card"><div class="body">
-    <h3>${t(lang, "contact")}</h3>
-    <p>${esc(lang === "zh" ? company.officeAddressZh : company.officeAddressEn)}</p>
-    <p>${t(lang, "postcode")} ${company.postcode}</p>
-    ${contacts.map((c) => `<p>${esc(c.name)} · <a href="tel:${c.phone}">${c.phone}</a> · <a href="mailto:${c.email}">${c.email}</a></p>`).join("")}
-  </div></div>`;
+  const address = lang === "zh" ? company.registeredAddressZh : company.registeredAddressEn;
+  return `<dl class="contact-details">
+    <div>
+      <dt>${t(lang, "registered")}</dt>
+      <dd>${esc(address)}<br><a class="map-link" href="https://maps.google.com/?q=${encodeURIComponent(address)}" target="_blank" rel="noopener">${t(lang, "mapLink")}</a></dd>
+    </div>
+    <div>
+      <dt>${t(lang, "phone")} / ${t(lang, "email")}</dt>
+      <dd class="contact-people">${contacts
+        .map(
+          (c) => `<p><strong>${esc(c.name)}</strong><span>${esc(lang === "zh" ? c.areaZh : c.areaEn)}</span><a href="tel:${c.phone}">${c.phone}</a><a href="mailto:${c.email}">${c.email}</a></p>`
+        )
+        .join("")}</dd>
+    </div>
+  </dl>`;
 }
 
 function faqHtml(lang) {
@@ -318,54 +378,74 @@ for (const lang of ["zh", "en"]) {
         ${heroes
           .map(
             (hero, i) => `<article class="hero-slide ${i === 0 ? "active" : ""}">
-              ${picture(`${hero.image}?v=${HERO_VER}`, lang === "zh" ? hero.zhTitle : hero.enTitle, 'width="1920" height="1080"')}
-              <div class="hero-copy"><div>${i === 0 ? `<h1>${esc(lang === "zh" ? hero.zhTitle : hero.enTitle)}</h1>` : `<p class="hero-title">${esc(lang === "zh" ? hero.zhTitle : hero.enTitle)}</p>`}<p>${esc(lang === "zh" ? hero.zhText : hero.enText)}</p><a class="btn" href="${hero.href[lang]}">${t(lang, "viewDetails")}</a></div></div>
+              ${picture(versionedAsset(hero.image), lang === "zh" ? hero.zhTitle : hero.enTitle, 'width="1920" height="1080"')}
+              <div class="hero-copy"><div>
+                <p class="eyebrow">${lang === "zh" ? "国际货运代理 · 广州 / 香港 / 印尼" : "International Freight Forwarding · Guangzhou / Hong Kong / Indonesia"}</p>
+                ${i === 0 ? `<h1>${esc(lang === "zh" ? hero.zhTitle : hero.enTitle)}</h1>` : `<p class="hero-title">${esc(lang === "zh" ? hero.zhTitle : hero.enTitle)}</p>`}
+                <p>${esc(lang === "zh" ? hero.zhText : hero.enText)}</p>
+                <div class="hero-actions">
+                  <a class="btn gold" href="${hero.href[lang]}">${t(lang, "viewDetails")}</a>
+                  <a class="btn ghost" href="/${lang}/contact/">${t(lang, "quote")}</a>
+                </div>
+              </div></div>
             </article>`
           )
           .join("")}
         <div class="hero-nav"><button type="button" data-hero-prev aria-label="prev">‹</button><button type="button" data-hero-next aria-label="next">›</button></div>
         <div class="dots">${heroes.map((_, i) => `<button type="button" class="${i === 0 ? "active" : ""}" aria-label="slide ${i + 1}"></button>`).join("")}</div>
       </section>
-      <section class="section"><div class="wrap">
-        <h2>${lang === "zh" ? "关于我们" : "About Us"}</h2>
-        <p class="lead">${esc(about[lang])}</p>
-        <p><a class="btn" href="/${lang}/about/">${t(lang, "learnMore")}</a></p>
+      <section class="stats"><div class="wrap">
+        <div class="stat"><strong>2006</strong><span>${lang === "zh" ? "公司成立" : "Established"}</span></div>
+        <div class="stat"><strong>3</strong><span>${lang === "zh" ? "广州 · 香港 · 印尼网点" : "Offices in Guangzhou, Hong Kong and Indonesia"}</span></div>
+        <div class="stat"><strong>FCL / LCL</strong><span>${lang === "zh" ? "海运空运与报关仓储" : "Ocean, air, customs and warehousing"}</span></div>
+        <div class="stat"><strong>DDP</strong><span>${lang === "zh" ? "东南亚及多国门到门专线" : "Door-to-door lines across Asia and beyond"}</span></div>
+      </div></section>
+      <section class="section"><div class="wrap split">
+        <div>
+          <p class="kicker">${lang === "zh" ? "关于我们" : "About Us"}</p>
+          <h2>${lang === "zh" ? "一体化国际物流与贸易服务" : "Integrated logistics and trade services"}</h2>
+          <p class="lead">${esc(about[lang])}</p>
+          <p><a class="btn" href="/${lang}/about/">${t(lang, "learnMore")}</a></p>
+        </div>
+        ${picture(versionedAsset("/assets/hero/hero-guangzhou.webp"), lang === "zh" ? "广州、香港与印度尼西亚" : "Guangzhou, Hong Kong and Indonesia", 'loading="lazy"')}
       </div></section>
       <section class="section alt"><div class="wrap">
-        <h2>${t(lang, "services")}</h2>
+        <p class="kicker">${t(lang, "services")}</p>
+        <h2>${lang === "zh" ? "覆盖订舱、报关与仓储的供应链服务" : "Freight, customs and warehousing under one roof"}</h2>
         <div class="grid-3">${serviceCards
           .map(
-            (card) => `<article class="card">${picture(card.image, lang === "zh" ? card.zh : card.en, 'loading="lazy"')}<div class="body"><h3>${esc(lang === "zh" ? card.zh : card.en)}</h3><p>${esc(lang === "zh" ? card.descZh : card.descEn)}</p><a href="/${lang}/about/services/">${t(lang, "viewDetails")}</a></div></article>`
+            (card) => `<article class="card">${picture(versionedAsset(card.image), lang === "zh" ? card.zh : card.en, 'loading="lazy"')}<div class="body"><h3>${esc(lang === "zh" ? card.zh : card.en)}</h3><p>${esc(lang === "zh" ? card.descZh : card.descEn)}</p><a class="more" href="/${lang}/about/services/">${t(lang, "viewDetails")}</a></div></article>`
           )
           .join("")}</div>
       </div></section>
       <section class="section"><div class="wrap">
-        <h2>${t(lang, "news")}</h2>
+        <p class="kicker">${t(lang, "news")}</p>
+        <h2>${lang === "zh" ? "业务动态与行业资讯" : "Company updates and trade insights"}</h2>
         <div class="grid-3">${news
           .map(
-            (item) => `<article class="card">${picture(newsImage(item), lang === "zh" ? item.zh : item.en, 'loading="lazy"')}<div class="body"><h3>${esc(lang === "zh" ? item.zh : item.en)}</h3><p>${esc(lang === "zh" ? item.summaryZh : item.summaryEn)}</p><a href="/${lang}/news/${item.slug}/">${t(lang, "viewDetails")}</a></div></article>`
+            (item) => `<article class="card">${picture(newsCover(item), lang === "zh" ? item.zh : item.en, 'loading="lazy"')}<div class="body"><h3>${esc(lang === "zh" ? item.zh : item.en)}</h3><p>${esc(lang === "zh" ? item.summaryZh : item.summaryEn)}</p><a class="more" href="/${lang}/news/${item.slug}/">${t(lang, "viewDetails")}</a></div></article>`
           )
           .join("")}</div>
       </div></section>
       <section class="section alt"><div class="wrap">
-        <h2>${t(lang, "online")}</h2>
-        <div class="grid-4">
-          <article class="card"><div class="body"><h3>${lang === "zh" ? "在线留言" : "Online message"}</h3><p><a href="/${lang}/contact/">${t(lang, "contact")}</a></p></div></article>
-          <article class="card"><div class="body"><h3>Email</h3><p><a href="mailto:${company.email}">${company.email}</a></p></div></article>
-          <article class="card"><div class="body"><h3>${t(lang, "phone")}</h3><p><a href="tel:${company.phone}">${company.phone}</a></p></div></article>
-          <article class="card"><div class="body"><h3>WeChat</h3><p>${t(lang, "wechat")}</p></div></article>
-        </div>
-      </div></section>
-      <section class="section"><div class="wrap">
-        <h2>${t(lang, "locations")}</h2>
+        <p class="kicker">${t(lang, "locations")}</p>
+        <h2>${lang === "zh" ? "三地协同的跨境服务网络" : "A three-city network for cross-border customers"}</h2>
         <div class="grid-3">${locations
           .map(
-            (loc) => `<article class="card">${picture(`/assets/locations/${loc.folder}/01.webp`, lang === "zh" ? loc.regionZh : loc.regionEn, 'loading="lazy"')}<div class="body"><h3>${esc(lang === "zh" ? loc.regionZh : loc.regionEn)}</h3><p>${esc(lang === "zh" ? loc.addressZh : loc.addressEn)}</p><a href="/${lang}/about/locations/#${loc.id}">${t(lang, "viewDetails")}</a></div></article>`
+            (loc) => `<article class="card">${picture(locationCover(loc), lang === "zh" ? loc.regionZh : loc.regionEn, 'loading="lazy"')}<div class="body"><h3>${esc(lang === "zh" ? loc.regionZh : loc.regionEn)}</h3><p>${esc(lang === "zh" ? loc.addressZh : loc.addressEn)}</p><a class="more" href="/${lang}/about/locations/#${loc.id}">${t(lang, "viewDetails")}</a></div></article>`
           )
           .join("")}</div>
       </div></section>
-      <section class="section alt"><div class="wrap">${contactBlock(lang)}</div></section>
-      <section class="section"><div class="wrap"><h2>${t(lang, "faq")}</h2>${faqHtml(lang)}</div></section>
+      <section class="cta-band" style="background-image:linear-gradient(90deg, rgba(8,18,32,.88), rgba(8,18,32,.55)), url('${versionedAsset("/assets/hero/hero-port.jpg")}')"><div class="wrap">
+        <p class="eyebrow">${t(lang, "contact")}</p>
+        <h2>${lang === "zh" ? "告诉我们您的货物与航线需求" : "Tell us about your cargo and trade lane"}</h2>
+        <p>${lang === "zh" ? "欢迎通过在线留言、电话或邮件联系伟盛团队，我们会尽快回复合作咨询。" : "Contact the Weisheng team by form, phone or email. We will respond to your inquiry promptly."}</p>
+        <div class="hero-actions">
+          <a class="btn gold" href="/${lang}/contact/">${t(lang, "quote")}</a>
+          <a class="btn ghost" href="mailto:${company.email}">${company.email}</a>
+        </div>
+      </div></section>
+      <section class="section"><div class="wrap"><p class="kicker">${t(lang, "faq")}</p><h2>${lang === "zh" ? "常见问题" : "Frequently asked questions"}</h2>${faqHtml(lang)}</div></section>
     `,
     schema: {
       ...orgGraph(lang),
@@ -396,7 +476,7 @@ for (const lang of ["zh", "en"]) {
       lang,
       aboutTitle,
       `/${lang}/about/`,
-      `<div class="wrap layout">${sideNav(lang, "about", `/${lang}/about/`)}<div>
+      `<div class="wrap layout">${sideNav(lang, "about", `/${lang}/about/`)}<div class="prose">
         <p>${esc(about[lang])}</p>
         <p><strong>${esc(lang === "zh" ? company.sloganZh : company.sloganEn)}</strong></p>
         <table class="info-table">
@@ -431,7 +511,7 @@ for (const lang of ["zh", "en"]) {
       `/${lang}/about/history/`,
       `<div class="wrap layout">${sideNav(lang, "about", `/${lang}/about/history/`)}<div>
         <p class="muted">${t(lang, "pending")}</p>
-        ${history.map((h) => `<article class="card"><div class="body"><h3>${h.date}</h3><p>${esc(lang === "zh" ? h.zh : h.en)}</p></div></article>`).join("")}
+        <div class="timeline">${history.map((h) => `<article><h3>${h.date}</h3><p>${esc(lang === "zh" ? h.zh : h.en)}</p></article>`).join("")}</div>
       </div></div>`,
       [{ label: lang === "zh" ? "关于伟盛" : "About Weisheng", href: `/${lang}/about/` }, { label: lang === "zh" ? "发展历程" : "History" }]
     ),
@@ -591,7 +671,7 @@ for (const lang of ["zh", "en"]) {
       `/${lang}/news/`,
       `<div class="wrap section"><div class="grid-3">${news
         .map(
-          (item) => `<article class="card">${picture(newsImage(item), lang === "zh" ? item.zh : item.en, 'loading="lazy"')}<div class="body"><h3>${esc(lang === "zh" ? item.zh : item.en)}</h3><p class="muted">${item.date}</p><p>${esc(lang === "zh" ? item.summaryZh : item.summaryEn)}</p><a href="/${lang}/news/${item.slug}/">${t(lang, "viewDetails")}</a></div></article>`
+          (item) => `<article class="card">${picture(newsCover(item), lang === "zh" ? item.zh : item.en, 'loading="lazy"')}<div class="body"><p class="muted">${item.date}</p><h3>${esc(lang === "zh" ? item.zh : item.en)}</h3><p>${esc(lang === "zh" ? item.summaryZh : item.summaryEn)}</p><a class="more" href="/${lang}/news/${item.slug}/">${t(lang, "viewDetails")}</a></div></article>`
         )
         .join("")}</div></div>`,
       [{ label: t(lang, "news") }]
@@ -609,16 +689,16 @@ for (const lang of ["zh", "en"]) {
       md: `${lang}/news/${item.slug}/index.md`,
       title: `${title} | ${lang === "zh" ? company.legalNameZh : "Weisheng"}`,
       description: lang === "zh" ? item.summaryZh : item.summaryEn,
-      markdown: `# ${title}\n\n${item.date}\n\n${lang === "zh" ? item.bodyZh : item.bodyEn}\n`,
+      markdown: `# ${title}\n\n${item.date}\n\n${newsParagraphs(item, lang).join("\n\n")}\n`,
       body: pageShell(
         lang,
         title,
         `/${lang}/news/${item.slug}/`,
         `<div class="wrap layout"><aside class="side"><strong>${t(lang, "related")}</strong>${news
-          .map((n) => `<a href="/${lang}/news/${n.slug}/">${esc(lang === "zh" ? n.zh : n.en)}</a>`)
+          .map((n) => `<a href="/${lang}/news/${n.slug}/" ${n.slug === item.slug ? 'aria-current="page"' : ""}>${esc(lang === "zh" ? n.zh : n.en)}</a>`)
           .join("")}</aside><article>
             <p class="muted">${t(lang, "published")}：${item.date}</p>
-            <p>${esc(lang === "zh" ? item.bodyZh : item.bodyEn)}</p>
+            ${newsParagraphs(item, lang).map((para) => `<p>${esc(para)}</p>`).join("")}
             ${item.slug === "sourcing" || item.slug === "cross-border-ecommerce" ? `<p class="muted">${t(lang, "trademark")}</p>` : ""}
             <h2>${t(lang, "gallery")}</h2>
             ${gallery(lang, `news/${item.folder}`, item.count, title)}
@@ -648,19 +728,19 @@ for (const lang of ["zh", "en"]) {
     md: `${lang}/contact/index.md`,
     title: `${t(lang, "contact")} | ${lang === "zh" ? company.legalNameZh : "Weisheng"}`,
     description: lang === "zh" ? "联系广州伟盛，获取国际物流与贸易服务。" : "Contact Weisheng for international logistics and trade services.",
-    markdown: `# ${t(lang, "contact")}\n\n${company.officeAddressZh}\n${company.email}\n`,
+    markdown: `# ${t(lang, "contact")}\n\n${lang === "zh" ? company.registeredAddressZh : company.registeredAddressEn}\n${company.email}\n`,
     body: pageShell(
       lang,
       t(lang, "contact"),
       `/${lang}/contact/`,
       `<div class="wrap section contact-grid">
-        <div>
-          <p>${lang === "zh" ? "如您有合作意向或其它不明白的事项，可在此留言给我们，我们会第一时间为你解答。" : "If you have a cooperation inquiry or any questions, leave a message and we will reply as soon as possible."}</p>
+        <div class="contact-panel">
+          <p class="kicker">${t(lang, "contact")}</p>
+          <h2>${lang === "zh" ? "与伟盛团队取得联系" : "Speak with the Weisheng team"}</h2>
+          <p class="lead">${lang === "zh" ? "如您有合作意向或其它不明白的事项，可在此留言给我们，我们会第一时间为你解答。" : "If you have a cooperation inquiry or any questions, leave a message and we will reply as soon as possible."}</p>
           ${contactBlock(lang)}
-          <p>${t(lang, "registered")}：${esc(lang === "zh" ? company.registeredAddressZh : company.registeredAddressEn)}</p>
-          <p><a href="https://maps.google.com/?q=${encodeURIComponent(company.officeAddressZh)}" target="_blank" rel="noopener">${t(lang, "mapLink")}</a></p>
         </div>
-        <form class="form" data-contact-form data-inbox="${company.email}" novalidate
+        <form class="form form-panel" data-contact-form data-inbox="${company.email}" novalidate
           data-sending="${esc(t(lang, "sending"))}"
           data-sent-btn="${esc(t(lang, "sentBtn"))}"
           data-sent-title="${esc(t(lang, "sentTitle"))}"
@@ -673,6 +753,8 @@ for (const lang of ["zh", "en"]) {
           <input type="hidden" name="_captcha" value="false">
           <input type="hidden" name="_replyto" value="">
           <input class="hp" type="text" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <p class="kicker">${lang === "zh" ? "在线留言" : "Send a message"}</p>
+          <h2>${lang === "zh" ? "告诉我们您的货物与航线需求" : "Tell us about your cargo and trade lane"}</h2>
           <label>${t(lang, "name")}<input name="name" required></label>
           <label>${t(lang, "email")}<input name="email" type="email" required></label>
           <label>${t(lang, "message")}<textarea name="message" rows="6" required></textarea></label>
@@ -706,7 +788,7 @@ for (const lang of ["zh", "en"]) {
     title: `${t(lang, "sitemap")} | ${lang === "zh" ? company.legalNameZh : "Weisheng"}`,
     description: t(lang, "sitemap"),
     markdown: `# ${t(lang, "sitemap")}\n`,
-    body: pageShell(lang, t(lang, "sitemap"), `/${lang}/sitemap/`, `<div class="wrap section"><ul>${sitemapLinks}<li><a href="/${lang}/links/">${t(lang, "links")}</a></li><li><a href="/${lang}/search/">${t(lang, "search")}</a></li></ul></div>`, [
+    body: pageShell(lang, t(lang, "sitemap"), `/${lang}/sitemap/`, `<div class="wrap section"><ul class="sitemap-list">${sitemapLinks}<li><a href="/${lang}/links/">${t(lang, "links")}</a></li><li><a href="/${lang}/search/">${t(lang, "search")}</a></li></ul></div>`, [
       { label: t(lang, "sitemap") },
     ]),
   });
@@ -723,7 +805,7 @@ for (const lang of ["zh", "en"]) {
       lang,
       t(lang, "links"),
       `/${lang}/links/`,
-      `<div class="wrap section"><ul>${links
+      `<div class="wrap section"><ul class="link-list">${links
         .map((item) =>
           item.url
             ? `<li><a href="${item.url}" target="_blank" rel="noopener">${esc(lang === "zh" ? item.zh : item.en)}</a></li>`
@@ -763,7 +845,7 @@ for (const lang of ["zh", "en"]) {
       description: t(lang, "notFoundText"),
       pathname: `/${lang}/404.html`,
       mdPath: `/${lang}/index.md`,
-      body: `<section class="section"><div class="wrap"><h1>${t(lang, "notFoundTitle")}</h1><p>${t(lang, "notFoundText")}</p><p><a href="/${lang}/">${t(lang, "home")}</a></p></div></section>`,
+      body: `${pageShell(lang, t(lang, "notFoundTitle"), `/${lang}/404.html`, `<section class="section"><div class="wrap"><p>${t(lang, "notFoundText")}</p><p><a class="btn" href="/${lang}/">${t(lang, "home")}</a></p></div></section>`, [{ label: t(lang, "notFoundTitle") }])}`,
     })
   );
 }

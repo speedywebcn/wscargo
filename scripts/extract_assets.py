@@ -76,6 +76,7 @@ def main() -> None:
         "hero-ocean": ROOT / "files" / "banners" / "hero-ocean.jpg",
         "hero-port": ROOT / "files" / "banners" / "hero-port.jpg",
         "hero-guangzhou": ROOT / "files" / "banners" / "hero-guangzhou.jpg",
+        "hero-jakarta": ROOT / "files" / "banners" / "candidates" / "jakarta-6340908.jpg",
     }
     hero_src = [
         ("hero-ocean", media / "image41.bmp"),
@@ -86,6 +87,18 @@ def main() -> None:
     for name, src in hero_src:
         generated = generated_heroes.get(name)
         save_variants(Image.open(generated if generated and generated.exists() else src), OUT / "hero" / name, max_width=1920)
+
+    design_photos = {
+        "warehouse": ROOT / "files" / "banners" / "candidates" / "warehouse-4487383.jpg",
+        "containers": ROOT / "files" / "banners" / "candidates" / "containers-29690177.jpg",
+        "ship": ROOT / "files" / "banners" / "candidates" / "ship-27402391.jpg",
+        "air": ROOT / "files" / "banners" / "candidates" / "air-27490332.jpg",
+        "hk-night": ROOT / "files" / "banners" / "candidates" / "hk-night-35886110.jpg",
+        "cargo-plane": ROOT / "files" / "banners" / "candidates" / "cargo-plane-41411380.jpg",
+    }
+    for name, src in design_photos.items():
+        if src.exists():
+            save_variants(Image.open(src), OUT / "media" / name, max_width=1920)
 
     license_im = Image.open(LICENSE)
     save_variants(license_im, OUT / "license" / "business-license", max_width=1600)

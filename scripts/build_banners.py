@@ -67,7 +67,7 @@ def main() -> None:
     banners = {
         "hero-ocean": finish(cover_crop(Image.open(CANDIDATES / "cargo-plane-41411380.jpg"), W, H, (0.48, 0.55))),
         "hero-port": finish(cover_crop(Image.open(CANDIDATES / "port-14020705.jpg"), W, H, (0.50, 0.58))),
-        "hero-guangzhou": finish(triptych()),
+        "hero-guangzhou": finish(cover_crop(Image.open(CANDIDATES / "gz-night-14230236.jpg"), W, H, (0.42, 0.48))),
     }
     OUT_SRC.mkdir(parents=True, exist_ok=True)
     for name, image in banners.items():
